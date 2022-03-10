@@ -423,9 +423,6 @@
   "searchCollection": {
     "message": "Search Collection"
   },
-  "searchFolder": {
-    "message": "Search Folder"
-  },
   "searchFavorites": {
     "message": "Search Favorites"
   },
@@ -1828,5 +1825,23 @@
         "example": "name@example.com"
       }
     }
+  },
+  "allVaults": {
+    "message": "All Vaults"
+  },
+  "myVault": {
+    "message": "My Vault"
+  },
+  "searchOrganization": {
+    "message": "Search $ORGANIZATION$",
+    "placeholders": {
+      "organization": {
+        "content": "$1",
+        "example": "My Org Name"
+      }
+    }
+  },
+  "searchMyVault": {
+    "message": "Search My Vault"
   }
 }

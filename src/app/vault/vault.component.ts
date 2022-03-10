@@ -24,6 +24,7 @@ import { TotpService } from "jslib-common/abstractions/totp.service";
 import { CipherRepromptType } from "jslib-common/enums/cipherRepromptType";
 import { CipherType } from "jslib-common/enums/cipherType";
 import { EventType } from "jslib-common/enums/eventType";
+import { Organization } from "jslib-common/models/domain/organization";
 import { CipherView } from "jslib-common/models/view/cipherView";
 import { FolderView } from "jslib-common/models/view/folderView";
 import { invokeMenu, RendererMenuItem } from "jslib-electron/utils";
@@ -70,6 +71,8 @@ export class VaultComponent implements OnInit, OnDestroy {
   type: CipherType = null;
   folderId: string = null;
   collectionId: string = null;
+  organizationId: string = null;
+  myVaultOnly = false;
   addType: CipherType = null;
   addOrganizationId: string = null;
   addCollectionIds: string[] = null;
@@ -547,56 +550,108 @@ export class VaultComponent implements OnInit, OnDestroy {
     this.go();
   }
 
-  async clearGroupingFilters() {
+  async filterAllItems() {
     this.searchBarService.setPlaceholderText(this.i18nService.t("searchVault"));
-    await this.ciphersComponent.reload();
-    this.clearFilters();
+    this.clearFilterModifiers();
+    await this.ciphersComponent.reload(this.buildFilter());
     this.go();
   }
 
   async filterFavorites() {
     this.searchBarService.setPlaceholderText(this.i18nService.t("searchFavorites"));
-    await this.ciphersComponent.reload((c) => c.favorite);
-    this.clearFilters();
+    this.clearFilterModifiers();
     this.favorites = true;
+    await this.ciphersComponent.reload(this.buildFilter());
     this.go();
   }
 
   async filterDeleted() {
     this.searchBarService.setPlaceholderText(this.i18nService.t("searchTrash"));
     this.ciphersComponent.deleted = true;
-    await this.ciphersComponent.reload(null, true);
-    this.clearFilters();
+    this.clearFilterModifiers();
     this.deleted = true;
+    await this.ciphersComponent.reload(this.buildFilter(), true);
     this.go();
   }
 
   async filterCipherType(type: CipherType) {
     this.searchBarService.setPlaceholderText(this.i18nService.t("searchType"));
-    await this.ciphersComponent.reload((c) => c.type === type);
-    this.clearFilters();
+    this.clearFilterModifiers();
     this.type = type;
+    await this.ciphersComponent.reload(this.buildFilter());
     this.go();
   }
 
   async filterFolder(folderId: string) {
     folderId = folderId === "none" ? null : folderId;
     this.searchBarService.setPlaceholderText(this.i18nService.t("searchFolder"));
-    await this.ciphersComponent.reload((c) => c.folderId === folderId);
-    this.clearFilters();
+    this.clearFilterModifiers();
     this.folderId = folderId == null ? "none" : folderId;
+    await this.ciphersComponent.reload(this.buildFilter());
     this.go();
   }
 
   async filterCollection(collectionId: string) {
     this.searchBarService.setPlaceholderText(this.i18nService.t("searchCollection"));
-    await this.ciphersComponent.reload(
-      (c) => c.collectionIds != null && c.collectionIds.indexOf(collectionId) > -1
-    );
-    this.clearFilters();
+    this.clearFilterModifiers();
     this.collectionId = collectionId;
+    await this.ciphersComponent.reload(this.buildFilter());
     this.updateCollectionProperties();
     this.go();
+  }
+
+  async filterOrganization(organization: Organization) {
+    this.searchBarService.setPlaceholderText(
+      this.i18nService.t("searchOrganization", organization.name)
+    );
+    this.clearFilterOrganization();
+    this.organizationId = organization.id;
+    await this.ciphersComponent.reload(this.buildFilter());
+    this.go();
+  }
+
+  async filterMyVault() {
+    this.searchBarService.setPlaceholderText(this.i18nService.t("searchMyVault"));
+    this.clearFilterOrganization();
+    this.myVaultOnly = true;
+    await this.ciphersComponent.reload(this.buildFilter());
+    this.go();
+  }
+
+  async filterAllVaults() {
+    this.searchBarService.setPlaceholderText(this.i18nService.t("searchVault"));
+    this.clearFilterOrganization();
+    await this.ciphersComponent.reload(this.buildFilter());
+    this.go();
+  }
+
+  private buildFilter(): (cipher: CipherView) => boolean {
+    return (cipher) => {
+      let cipherPassesFilter = true;
+      if (this.favorites && cipherPassesFilter) {
+        cipherPassesFilter = cipher.favorite;
+      }
+      if (this.deleted && cipherPassesFilter) {
+        cipherPassesFilter = cipher.isDeleted;
+      }
+      if (this.type != null && cipherPassesFilter) {
+        cipherPassesFilter = cipher.type === this.type;
+      }
+      if (this.folderId != null && this.folderId != "none" && cipherPassesFilter) {
+        cipherPassesFilter = cipher.folderId === this.folderId;
+      }
+      if (this.collectionId != null && cipherPassesFilter) {
+        cipherPassesFilter =
+          cipher.collectionIds != null && cipher.collectionIds.indexOf(this.collectionId) > -1;
+      }
+      if (this.organizationId != null && cipherPassesFilter) {
+        cipherPassesFilter = cipher.organizationId === this.organizationId;
+      }
+      if (this.myVaultOnly && cipherPassesFilter) {
+        cipherPassesFilter = cipher.organizationId === null;
+      }
+      return cipherPassesFilter;
+    };
   }
 
   async openPasswordGenerator(showSelect: boolean) {
@@ -677,9 +732,24 @@ export class VaultComponent implements OnInit, OnDestroy {
     return !confirmed;
   }
 
-  private clearFilters() {
+  private clearFilter() {
+    this.clearFilterOrganization();
+    this.clearFilterModifiers();
+  }
+
+  private clearFilterOrganization() {
+    this.myVaultOnly = false;
+    this.organizationId = null;
+    this.clearFilterFolderOrCollection();
+  }
+
+  private clearFilterFolderOrCollection() {
     this.folderId = null;
     this.collectionId = null;
+  }
+
+  private clearFilterModifiers() {
+    this.clearFilterFolderOrCollection();
     this.favorites = false;
     this.type = null;
     this.addCollectionIds = null;
@@ -698,6 +768,8 @@ export class VaultComponent implements OnInit, OnDestroy {
         folderId: this.folderId,
         collectionId: this.collectionId,
         deleted: this.deleted ? true : null,
+        organizationId: this.organizationId,
+        myVaultOnly: this.myVaultOnly,
       };
     }
 
